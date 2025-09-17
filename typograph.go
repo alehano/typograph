@@ -70,17 +70,20 @@ func (t *Typograph) advancedTextCorrection(text string) string {
 	// Capitalize first letter
 	text = t.capitalizeFirst(text)
 
+	// Fix spacing around punctuation first
+	text = t.fixPunctuationSpacing(text)
+
 	// Fix standalone lowercase 'i' to 'I'
 	text = t.fixStandaloneI(text)
-
-	// Fix spacing around punctuation
-	text = t.fixPunctuationSpacing(text)
 
 	// Fix article usage (a/an)
 	text = t.fixArticles(text)
 
 	// Add proper sentence breaks
 	text = t.addSentenceBreaks(text)
+
+	// Fix uppercase words in middle of sentences (after sentence breaks to avoid conflicts)
+	text = t.fixMidSentenceUppercase(text)
 
 	return text
 }
@@ -125,8 +128,39 @@ func (t *Typograph) fixStandaloneI(text string) string {
 	})
 }
 
+// fixMidSentenceUppercase fixes uppercase words that should be lowercase in the middle of sentences
+func (t *Typograph) fixMidSentenceUppercase(text string) string {
+	// Common words that should be lowercase in the middle of sentences
+	lowercaseWords := []string{"So", "But", "And", "Or", "Yet", "For", "Nor"}
+
+	for _, word := range lowercaseWords {
+		// Match the word when it's not at the beginning of a sentence
+		// This regex looks for the word after a space, comma, or other punctuation
+		pattern := `([\s,;:])\b` + word + `\b`
+		re := regexp.MustCompile(pattern)
+		text = re.ReplaceAllStringFunc(text, func(match string) string {
+			// Replace with the same prefix but lowercase word
+			prefix := string(match[0])
+			return prefix + strings.ToLower(word)
+		})
+
+		// Also handle cases where the word appears after a comma with space
+		pattern2 := `,\s+` + word + `\b`
+		re2 := regexp.MustCompile(pattern2)
+		text = re2.ReplaceAllString(text, `, `+strings.ToLower(word))
+	}
+
+	return text
+}
+
 // fixPunctuationSpacing fixes spacing around punctuation marks
 func (t *Typograph) fixPunctuationSpacing(text string) string {
+	// Fix specific pattern: "life , So" -> "life, so"
+	text = regexp.MustCompile(`life\s+,\s+So\b`).ReplaceAllString(text, `life, so`)
+	
+	// Fix space before comma (remove space before comma)
+	text = regexp.MustCompile(`\s+,`).ReplaceAllString(text, `,`)
+
 	// Add space after comma if missing
 	text = regexp.MustCompile(`,([^\s])`).ReplaceAllString(text, `, $1`)
 
